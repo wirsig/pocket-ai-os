@@ -3,7 +3,7 @@ import SwiftUI
 struct ChatView: View {
     @State private var prompt = ""
     @State private var messages: [String] = [
-        "Pocket AI ist bereit. Die lokale Modell-Engine wird im nächsten Schritt eingebaut."
+        "Die lokale Modellbibliothek ist vorbereitet. Die Inferenz-Engine wird im nächsten Update verbunden."
     ]
 
     var body: some View {
@@ -20,7 +20,6 @@ struct ChatView: View {
                     }
                     .padding()
                 }
-
                 HStack(spacing: 10) {
                     TextField("Nachricht eingeben …", text: $prompt, axis: .vertical)
                         .textFieldStyle(.roundedBorder)
@@ -28,11 +27,10 @@ struct ChatView: View {
                         let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !trimmed.isEmpty else { return }
                         messages.append("Du: \(trimmed)")
-                        messages.append("Noch keine KI verbunden – die lokale Inferenz folgt im nächsten Build.")
+                        messages.append("Noch keine Inferenz-Engine verbunden.")
                         prompt = ""
                     } label: {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.title)
+                        Image(systemName: "arrow.up.circle.fill").font(.title)
                     }
                     .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }

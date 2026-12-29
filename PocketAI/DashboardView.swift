@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct DashboardView: View {
+    @StateObject private var modelStore = LocalModelStore()
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -16,17 +18,33 @@ struct DashboardView: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    ModelStatusCard()
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Modellstatus", systemImage: "cpu")
+                            .font(.headline)
+                        if let selected = modelStore.models.first(where: { $0.id == modelStore.selectedModelID }) {
+                            Text(selected.displayName).font(.title3.bold())
+                            Text("\(selected.formattedSize) · importiert")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("Noch kein Modell importiert")
+                                .font(.title3.bold())
+                            Text("Öffne den Tab „Modelle“, um eine GGUF-Datei hinzuzufügen.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.indigo.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
 
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Arbeitsbereiche")
-                            .font(.title2.bold())
-                        FeatureRow(icon: "bubble.left.and.bubble.right", title: "AI Chat", detail: "Lokaler Chat mit deinem Modell")
-                        FeatureRow(icon: "chevron.left.forwardslash.chevron.right", title: "Code Studio", detail: "Projekte lesen und Codeänderungen prüfen")
-                        FeatureRow(icon: "point.3.connected.trianglepath.dotted", title: "Agent", detail: "Aufgaben planen und freigegebene Tools nutzen")
+                        Text("Arbeitsbereiche").font(.title2.bold())
+                        FeatureRow(icon: "bubble.left.and.bubble.right", title: "AI Chat", detail: "Lokaler Chat – Engine folgt")
+                        FeatureRow(icon: "chevron.left.forwardslash.chevron.right", title: "Code Studio", detail: "Dateien, Kontext und Diffs")
+                        FeatureRow(icon: "point.3.connected.trianglepath.dotted", title: "Agent", detail: "Aufgaben mit Freigabe")
                     }
-
-                    Text("Dies ist der Starter-Build. Die lokale Inferenz-Engine wird im nächsten Schritt ergänzt.")
+                    Text("Phase 2: lokale Modellbibliothek. Die Inferenz-Engine wird separat integriert.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -34,35 +52,6 @@ struct DashboardView: View {
             }
             .navigationTitle("Pocket AI")
         }
-    }
-}
-
-private struct ModelStatusCard: View {
-    @StateObject private var modelStore = LocalModelStore()
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("Lokales Modell", systemImage: "cpu")
-                    .font(.headline)
-                Spacer()
-                Text(modelStore.status)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-            Text("Noch kein Modell installiert")
-                .font(.title3.bold())
-            Text("Geplant: Qwen3-4B Q4_K_M · GGUF")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            ProgressView(value: 0)
-            Text("Modelle werden später separat geladen und nicht in die IPA gepackt.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.indigo.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
     }
 }
 
