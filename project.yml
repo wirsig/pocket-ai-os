@@ -1,0 +1,28 @@
+name: PocketAI
+options:
+  bundleIdPrefix: app.pocketai
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: "Pocket AI"
+    INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+    INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+    INFOPLIST_KEY_UILaunchScreen_Generation: YES
+targets:
+  PocketAI:
+    type: application
+    platform: iOS
+    sources:
+      - path: PocketAI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "app.pocketai.mobile"
+        PRODUCT_NAME: "PocketAI"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_ALLOWED: NO
+        SWIFT_EMIT_LOC_STRINGS: YES
