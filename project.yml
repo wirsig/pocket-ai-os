@@ -9,7 +9,7 @@ options:
 packages:
   llama.swift:
     url: https://github.com/mattt/llama.swift
-    from: 3.0.0
+    from: 3.2.0
 
 settings:
   base:
@@ -26,14 +26,11 @@ targets:
   PocketAI:
     type: application
     platform: iOS
-
     sources:
       - path: PocketAI
-
     dependencies:
       - package: llama.swift
-        product: llama
-
+        product: LlamaSwift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "app.pocketai.mobile"
