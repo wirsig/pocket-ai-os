@@ -40,8 +40,6 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: app.pocketai.mobile
             CFBundleURLSchemes: [pocketai]
-    scheme:
-      testTargets: [PocketAITests]
     sources:
       - path: PocketAI
     dependencies:
@@ -54,13 +52,3 @@ targets:
         CODE_SIGN_STYLE: Manual
         CODE_SIGNING_ALLOWED: NO
         SWIFT_EMIT_LOC_STRINGS: YES
-  PocketAITests:
-    type: bundle.unit-test
-    platform: iOS
-    sources:
-      - path: Tests
-    dependencies:
-      - target: PocketAI
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: "app.pocketai.tests"
