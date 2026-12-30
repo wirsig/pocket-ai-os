@@ -23,6 +23,7 @@ enum AgentTools {
     move_file {"from","to"} - umbenennen oder verschieben
     compose_mail {"to","subject","body"} - Mail-Entwurf öffnen
     github_push {"file","repo","remote_path","message"} - lokale Datei zu GitHub hochladen, repo = besitzer/name
+    \(DeviceTools.help)
     """
 
     static let root = URL.documentsDirectory.standardizedFileURL
@@ -67,7 +68,7 @@ enum AgentTools {
         case "github_push":
             return try await push(file: url(arg("file")), repo: arg("repo"), path: arg("remote_path"), message: arg("message"))
         default:
-            throw ToolError("Unbekanntes Werkzeug")
+            return try await DeviceTools.run(call)
         }
     }
 

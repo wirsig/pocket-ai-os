@@ -4,6 +4,7 @@ struct AgentView: View {
     @EnvironmentObject private var store: LocalModelStore
     @StateObject private var agent = AgentViewModel()
     @State private var goal = ""
+    @AppStorage("agentThink") private var think = false
     @State private var token = ""
     @State private var showToken = false
 
@@ -12,12 +13,13 @@ struct AgentView: View {
             List {
                 Section {
                     TextField("Aufgabe beschreiben …", text: $goal, axis: .vertical)
+                    Toggle("Reasoning (langsamer)", isOn: $think).disabled(agent.isBusy)
                     if agent.isBusy {
                         Button("Stopp", role: .destructive) { agent.stop() }
                     } else {
                         Button("Starten") {
                             if let model = store.selected {
-                                agent.start(goal, modelPath: store.modelURL(for: model).path)
+                                agent.start(goal, modelPath: store.modelURL(for: model).path, think: think)
                             }
                         }
                         .disabled(goal.isEmpty || store.selected == nil)
