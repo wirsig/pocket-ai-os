@@ -3,59 +3,149 @@ import SwiftUI
 struct ChatView: View {
     @EnvironmentObject private var store: LocalModelStore
     @EnvironmentObject private var chat: ChatViewModel
-    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("think") private var think = false
+    @AppStorage("tools") private var tools = false
     @State private var prompt = ""
+    @State private var token = ""
+    @State private var showModels = false
+    @State private var showToken = false
 
     private var trimmed: String { prompt.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                ScrollView {
-                    LazyVStack(spacing: 12) {
-                        ForEach(chat.messages) { message in
-                            Text(message.text.isEmpty ? "…" : message.text)
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(12)
-                                .background(message.isUser ? Color.indigo.opacity(0.15) : Color.secondary.opacity(0.10),
-                                            in: RoundedRectangle(cornerRadius: 14))
-                        }
-                    }
-                    .padding()
-                }
-                .defaultScrollAnchor(.bottom)
-                .scrollDismissesKeyboard(.interactively)
-
-                Text(store.selected == nil ? "Zuerst im Tab „Modelle“ ein Modell importieren." : chat.status)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                HStack(spacing: 10) {
-                    TextField("Nachricht eingeben …", text: $prompt, axis: .vertical)
-                        .lineLimit(1...5)
-                        .textFieldStyle(.roundedBorder)
-                    Button {
-                        if chat.isBusy {
-                            chat.stop()
-                        } else if let model = store.selected {
-                            chat.send(trimmed, modelPath: store.modelURL(for: model).path)
-                            prompt = ""
-                        }
-                    } label: {
-                        Image(systemName: chat.isBusy ? "stop.circle.fill" : "arrow.up.circle.fill").font(.title)
-                    }
-                    .disabled(!chat.isBusy && (trimmed.isEmpty || store.selected == nil))
+            ScrollView {
+                LazyVStack(spacing: 16) {
+                    ForEach(chat.messages) { bubble($0) }
                 }
                 .padding()
             }
-            .navigationTitle("AI Chat")
+            .defaultScrollAnchor(.bottom)
+            .scrollDismissesKeyboard(.interactively)
+            .overlay { if chat.messages.isEmpty { emptyState } }
+            .safeAreaInset(edge: .bottom) { inputBar }
+            .navigationTitle(store.selected?.displayName ?? "Pocket AI")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                Button("Neu") { chat.clear() }.disabled(chat.isBusy)
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Modelle", systemImage: "cpu") { showModels = true }.disabled(chat.isBusy)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("Mehr", systemImage: "ellipsis.circle") {
+                        Button("GitHub-Token", systemImage: "key") { showToken = true }
+                        Button("Chat löschen", systemImage: "trash", role: .destructive) { chat.clear() }
+                            .disabled(chat.isBusy)
+                    }
+                }
             }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .background { chat.stop() }
+            .onChange(of: store.models.count) { old, new in
+                // Gelöschtes Modell aus dem Speicher werfen.
+                if new < old { Task { await LlamaEngine.shared.unload() } }
+            }
+            .sheet(isPresented: $showModels) { ModelLibraryView() }
+            .alert("GitHub-Token", isPresented: $showToken) {
+                SecureField("Token", text: $token)
+                Button("Speichern") { Keychain.token = token; token = "" }
+                Button("Abbrechen", role: .cancel) { token = "" }
+            } message: {
+                Text("Wird im Schlüsselbund gespeichert. Leer speichern löscht ihn.")
             }
         }
+    }
+
+    private var emptyState: some View {
+        ContentUnavailableView {
+            Label("Wie kann ich helfen?", systemImage: "sparkles")
+        } description: {
+            Text(store.selected == nil ? "Importiere zuerst ein Modell." : "Alles bleibt lokal, außer du gibst Web- oder GitHub-Aktionen frei.")
+        } actions: {
+            if store.selected == nil {
+                Button("Modell importieren") { showModels = true }.buttonStyle(.borderedProminent)
+            } else {
+                Button("Was steht diese Woche an?") { tools = true; prompt = "Was steht diese Woche in meinem Kalender?" }
+                Button("Mail entwerfen") { tools = true; prompt = "Entwirf eine Mail an " }
+            }
+        }
+    }
+
+    @ViewBuilder private func bubble(_ message: ChatMessage) -> some View {
+        switch message.kind {
+        case .user:
+            Text(message.text)
+                .padding(12)
+                .background(Color.indigo, in: RoundedRectangle(cornerRadius: 18))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.leading, 48)
+        case .assistant:
+            VStack(alignment: .leading, spacing: 8) {
+                if !message.thought.isEmpty {
+                    DisclosureGroup("Gedankengang") {
+                        Text(message.thought).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .font(.footnote)
+                }
+                Text(markdown(message.text)).textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        case .tool:
+            Label(message.text, systemImage: "wrench.and.screwdriver")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .lineLimit(4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func markdown(_ text: String) -> AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+    }
+
+    private var inputBar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let call = chat.pending {
+                Text("Freigabe nötig").font(.headline)
+                ScrollView {
+                    Text(call.summary).font(.footnote.monospaced()).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 160)
+                HStack {
+                    Button("Ablehnen", role: .destructive) { chat.decide(false) }.buttonStyle(.bordered)
+                    Spacer()
+                    Button("Ausführen") { chat.decide(true) }.buttonStyle(.borderedProminent)
+                }
+                Divider()
+            }
+            HStack {
+                Toggle("Reasoning", systemImage: "brain", isOn: $think)
+                Toggle("Agent", systemImage: "wand.and.stars", isOn: $tools)
+                Spacer()
+                Text(chat.status).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+            }
+            .toggleStyle(.button)
+            .controlSize(.small)
+            .disabled(chat.isBusy)
+
+            HStack(alignment: .bottom) {
+                TextField("Nachricht", text: $prompt, axis: .vertical)
+                    .lineLimit(1...5)
+                    .padding(10)
+                    .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 20))
+                Button {
+                    if chat.isBusy {
+                        chat.stop()
+                    } else if let model = store.selected {
+                        chat.send(trimmed, modelPath: store.modelURL(for: model).path, think: think, tools: tools)
+                        prompt = ""
+                    }
+                } label: {
+                    Image(systemName: chat.isBusy ? "stop.circle.fill" : "arrow.up.circle.fill").font(.largeTitle)
+                }
+                .disabled(!chat.isBusy && (trimmed.isEmpty || store.selected == nil))
+            }
+        }
+        .padding()
+        .background(.bar)
     }
 }
