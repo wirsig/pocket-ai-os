@@ -22,6 +22,9 @@ settings:
     INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
     INFOPLIST_KEY_UILaunchScreen_Generation: YES
     INFOPLIST_KEY_UIFileSharingEnabled: YES
+    INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Der Agent liest und erstellt Termine nach deiner Freigabe.
+    INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: Der Agent erstellt Erinnerungen nach deiner Freigabe.
+    INFOPLIST_KEY_NSContactsUsageDescription: Der Agent sucht Kontakte nach deiner Freigabe.
     INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
 
 targets:
