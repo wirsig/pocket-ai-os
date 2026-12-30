@@ -51,7 +51,9 @@ enum AgentTools {
         case "list_shared":
             return try SharedFolder.list()
         case "read_file":
-            return String(try String(contentsOf: url(arg("path")), encoding: .utf8).prefix(3000))
+            // Erst im App-Ordner suchen, dann im freigegebenen Ordner.
+            let local = try url(arg("path"))
+            return try files.fileExists(atPath: local.path) ? SharedFolder.text(of: local) : SharedFolder.read(arg("path"))
         case "write_file":
             let target = try url(arg("path"))
             try files.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)

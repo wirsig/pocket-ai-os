@@ -1,4 +1,5 @@
 import Foundation
+import PDFKit
 
 /// Ein vom Nutzer freigegebener Ordner (z. B. Downloads), nur lesend.
 enum SharedFolder {
@@ -10,12 +11,31 @@ enum SharedFolder {
         UserDefaults.standard.set(try url.bookmarkData(), forKey: key)
     }
 
-    static func list() throws -> String {
+    /// Text aus Textdateien und PDFs, nur der Anfang (kleiner Kontext).
+    static func text(of url: URL) throws -> String {
+        let content = url.pathExtension.lowercased() == "pdf"
+            ? PDFDocument(url: url)?.string ?? "" : try String(contentsOf: url, encoding: .utf8)
+        return content.isEmpty ? "Kein lesbarer Text (evtl. ein Scan)" : String(content.prefix(3000))
+    }
+
+    static func read(_ path: String) throws -> String {
+        let folder = try folder()
+        let access = folder.startAccessingSecurityScopedResource()
+        defer { if access { folder.stopAccessingSecurityScopedResource() } }
+        guard let safe = ReplyParser.safePath(path) else { throw ToolError("Ungültiger Pfad") }
+        return try text(of: folder.appendingPathComponent(safe))
+    }
+
+    private static func folder() throws -> URL {
         guard let data = UserDefaults.standard.data(forKey: key) else {
             throw ToolError("Kein Ordner freigegeben. Im Menü „Ordner freigeben“ wählen.")
         }
         var stale = false
-        let url = try URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale)
+        return try URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale)
+    }
+
+    static func list() throws -> String {
+        let url = try folder()
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         let files = try FileManager.default.contentsOfDirectory(
