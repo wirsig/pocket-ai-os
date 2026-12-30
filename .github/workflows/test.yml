@@ -1,0 +1,13 @@
+name: Tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths: [ 'PocketAI/**', 'Tests/**', 'project.yml' ]
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - run: xcodebuild test -project PocketAI.xcodeproj -scheme PocketAI -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
