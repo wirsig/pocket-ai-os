@@ -109,7 +109,7 @@ final class ChatViewModel: ObservableObject {
         // Parallele Aufrufe nacheinander freigeben.
         while pending != nil { try? await Task.sleep(for: .milliseconds(200)) }
         if Task.isCancelled { return "Abgebrochen" }
-        var allowed = call.name == "list_shared"
+        var allowed = call.name == "list_shared" || call.name == "list_files"
         if !allowed {
             status = "Wartet auf deine Freigabe"
             pending = call

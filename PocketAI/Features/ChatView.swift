@@ -47,6 +47,13 @@ struct ChatView: View {
                 // Gelöschtes Modell aus dem Speicher werfen.
                 if new < old { Task { await LlamaEngine.shared.unload() } }
             }
+            .onReceive(Inbox.shared.$task) { incoming in
+                guard let incoming else { return }
+                Inbox.shared.task = nil
+                tools = true
+                if chat.isBusy { prompt = incoming }
+                else { chat.send(incoming, modelPath: nil, think: false, tools: true) }
+            }
             .sheet(isPresented: $showModels) { ModelLibraryView() }
             .alert("Meine E-Mail", isPresented: $showEmail) {
                 TextField("name@beispiel.de", text: $myEmail).textInputAutocapitalization(.never)
@@ -98,11 +105,6 @@ struct ChatView: View {
                     .font(.footnote)
                 }
                 Text(markdown(message.text)).textSelection(.enabled)
-                if !message.text.isEmpty && !chat.isBusy {
-                    Button("Als Mail öffnen", systemImage: "envelope") { openMail(message.text) }
-                        .font(.caption)
-                        .buttonStyle(.bordered)
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .tool:
@@ -112,13 +114,6 @@ struct ChatView: View {
                 .lineLimit(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    // Fallback ohne Modell: Die Antwort direkt als Mail-Entwurf öffnen.
-    private func openMail(_ text: String) {
-        let call = ToolCall(name: "compose_mail",
-                            arguments: ["to": myEmail, "subject": "Von Pocket AI", "body": text])
-        Task { _ = try? await AgentTools.run(call) }
     }
 
     private func markdown(_ text: String) -> AttributedString {
