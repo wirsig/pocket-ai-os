@@ -9,6 +9,9 @@ struct ChatView: View {
     @State private var token = ""
     @State private var showModels = false
     @State private var showToken = false
+    @AppStorage("myEmail") private var myEmail = ""
+    @State private var showEmail = false
+    @State private var showFolder = false
 
     private var trimmed: String { prompt.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -32,6 +35,8 @@ struct ChatView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Mehr", systemImage: "ellipsis.circle") {
+                        Button("Meine E-Mail", systemImage: "envelope") { showEmail = true }
+                        Button("Ordner freigeben", systemImage: "folder") { showFolder = true }
                         Button("GitHub-Token", systemImage: "key") { showToken = true }
                         Button("Chat löschen", systemImage: "trash", role: .destructive) { chat.clear() }
                             .disabled(chat.isBusy)
@@ -43,6 +48,13 @@ struct ChatView: View {
                 if new < old { Task { await LlamaEngine.shared.unload() } }
             }
             .sheet(isPresented: $showModels) { ModelLibraryView() }
+            .alert("Meine E-Mail", isPresented: $showEmail) {
+                TextField("name@beispiel.de", text: $myEmail).textInputAutocapitalization(.never)
+                Button("Fertig") {}
+            }
+            .fileImporter(isPresented: $showFolder, allowedContentTypes: [.folder]) { result in
+                if let url = try? result.get() { try? SharedFolder.save(url) }
+            }
             .alert("GitHub-Token", isPresented: $showToken) {
                 SecureField("Token", text: $token)
                 Button("Speichern") { Keychain.token = token; token = "" }

@@ -38,6 +38,7 @@ final class ChatViewModel: ObservableObject {
     private func systemPrompt(tools: Bool) -> String {
         let now = DeviceTools.date("EEEE, yyyy-MM-dd HH:mm").string(from: .now)
         let base = "Du bist ein hilfreicher Assistent auf einem iPhone und antwortest auf Deutsch. Jetzt ist \(now)."
+            + (UserDefaults.standard.string(forKey: "myEmail").map { $0.isEmpty ? "" : " Die E-Mail-Adresse des Nutzers ist \($0)." } ?? "")
         guard tools else { return base }
         return base + """
 
@@ -111,7 +112,8 @@ final class ChatViewModel: ObservableObject {
         }
 
         if !visible.isEmpty { turns.append(SavedTurn(isUser: false, text: visible)) }
-        if think && visible.isEmpty && !Task.isCancelled { status = "Keine Antwort: zu lange nachgedacht." }
+        // Hat sich das Modell im Nachdenken verloren, direkt ohne Reasoning wiederholen.
+        if think && visible.isEmpty && !Task.isCancelled { return try await answer(think: false, tools: tools) }
         if messages[index].text.isEmpty && messages[index].thought.isEmpty { messages.remove(at: index) }
 
         guard tools, !Task.isCancelled, let start = visible.range(of: "<tool_call>") else { return nil }
