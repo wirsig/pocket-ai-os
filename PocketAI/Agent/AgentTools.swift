@@ -29,7 +29,7 @@ enum AgentTools {
     static let root = URL.documentsDirectory.standardizedFileURL
 
     // Der Agent darf den Dokumente-Ordner der App nicht verlassen.
-    private static func url(_ path: String) throws -> URL {
+    static func url(_ path: String) throws -> URL {
         let parts = path.split(separator: "/")
         guard !parts.isEmpty, !parts.contains(".."), !parts.contains(".") else { throw ToolError("Ungültiger Pfad") }
         return root.appendingPathComponent(parts.joined(separator: "/"))

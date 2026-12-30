@@ -69,23 +69,30 @@ enum DeviceTools {
         case "web_search":
             var link = URLComponents(string: "https://html.duckduckgo.com/html/")!
             link.queryItems = [URLQueryItem(name: "q", value: try arg("query"))]
-            let html = try await load(link.url!)
+            let html = (try? await load(link.url!)) ?? ""
             let pattern = /class="result__(?:a|snippet)"[^>]*>(.*?)<\/a>/.dotMatchesNewlines()
             let hits = html.matches(of: pattern).prefix(10).map { plain(String($0.1)) }
-            return hits.isEmpty ? "Keine Treffer (Suche evtl. blockiert)" : String(hits.joined(separator: "\n").prefix(2500))
+            return hits.isEmpty ? try await wikipedia(arg("query")) : String(hits.joined(separator: "\n").prefix(2500))
         case "open_page":
             guard let link = URL(string: try arg("url")), link.scheme == "https" else { throw ToolError("Nur https-Adressen") }
             return String(plain(try await load(link)).prefix(2500))
         case "run_shortcut":
-            var link = URLComponents(string: "shortcuts://run-shortcut")!
-            link.queryItems = [URLQueryItem(name: "name", value: try arg("name")),
-                               URLQueryItem(name: "input", value: "text"),
-                               URLQueryItem(name: "text", value: call.arguments["input"] ?? "")]
-            guard let url = link.url, await UIApplication.shared.open(url) else { throw ToolError("Kurzbefehle nicht verfügbar") }
-            return "Kurzbefehl gestartet (Ergebnis unbekannt)"
+            return try await ShortcutBridge.start(name: arg("name"), input: call.arguments["input"] ?? "")
         default:
             throw ToolError("Unbekanntes Werkzeug")
         }
+    }
+
+    // Ersatz, falls DuckDuckGo blockiert.
+    private static func wikipedia(_ query: String) async throws -> String {
+        var link = URLComponents(string: "https://de.wikipedia.org/w/api.php")!
+        link.queryItems = ["action": "query", "list": "search", "format": "json", "srsearch": query]
+            .map { URLQueryItem(name: $0.key, value: $0.value) }
+        let json = try await load(link.url!)
+        let object = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
+        let hits = (object?["query"] as? [String: Any])?["search"] as? [[String: Any]] ?? []
+        let lines = hits.prefix(5).map { "\($0["title"] as? String ?? ""): \(plain($0["snippet"] as? String ?? ""))" }
+        return lines.isEmpty ? "Keine Treffer" : "Nur Wikipedia:\n" + lines.joined(separator: "\n")
     }
 
     private static func load(_ url: URL) async throws -> String {
