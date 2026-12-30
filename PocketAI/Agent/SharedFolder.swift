@@ -20,18 +20,16 @@ enum SharedFolder {
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         let files = try FileManager.default.contentsOfDirectory(
             at: url, includingPropertiesForKeys: [.fileSizeKey, .isDirectoryKey], options: .skipsHiddenFiles)
-        var total: Int64 = 0, count = 0
-        var lines: [String] = []
-        for file in files {
+        // Die App rechnet und sortiert, nicht das Modell.
+        let entries: [(name: String, size: Int64)] = try files.compactMap { file in
             let values = try file.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey])
-            if values.isDirectory == true { continue }
-            let size = Int64(values.fileSize ?? 0)
-            total += size
-            count += 1
-            if lines.count < 30 { lines.append("\(file.lastPathComponent): \(size.formatted(.byteCount(style: .file)))") }
-        }
-        // Summe zuerst, damit das Modell nicht selbst rechnen muss.
-        return "Ordner \(url.lastPathComponent): \(count) Dateien, zusammen \(total.formatted(.byteCount(style: .file)))\n"
+            return values.isDirectory == true ? nil : (file.lastPathComponent, Int64(values.fileSize ?? 0))
+        }.sorted { $0.size > $1.size }
+        func text(_ size: Int64) -> String { size.formatted(.byteCount(style: .file)) }
+        let total = entries.reduce(0) { $0 + $1.size }
+        let largest = entries.first.map { "Größte Datei: \($0.name) (\(text($0.size)))\n" } ?? ""
+        let lines = entries.prefix(30).map { "\($0.name): \(text($0.size))" }
+        return "Ordner \(url.lastPathComponent): \(entries.count) Dateien, zusammen \(text(total))\n" + largest
             + lines.joined(separator: "\n")
     }
 }
