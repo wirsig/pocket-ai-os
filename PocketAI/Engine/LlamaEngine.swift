@@ -56,11 +56,11 @@ actor LlamaEngine {
         loadedPath = nil
     }
 
-    nonisolated func stream(_ turns: [Turn], system: String = "Du bist ein hilfreicher Assistent.") -> AsyncThrowingStream<String, Error> {
+    nonisolated func stream(_ turns: [Turn], system: String = "Du bist ein hilfreicher Assistent.", think: Bool = false) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { output in
             let task = Task {
                 do {
-                    try await self.generate(turns, system: system, into: output)
+                    try await self.generate(turns, system: system, think: think, into: output)
                     output.finish()
                 } catch {
                     output.finish(throwing: error)
@@ -71,15 +71,16 @@ actor LlamaEngine {
     }
 
     // Bewusst ohne await: So kann während der Generierung nichts entladen werden.
-    private func generate(_ turns: [Turn], system: String, into output: AsyncThrowingStream<String, Error>.Continuation) throws {
+    private func generate(_ turns: [Turn], system: String, think: Bool, into output: AsyncThrowingStream<String, Error>.Continuation) throws {
         guard let model, let context, let vocab = llama_model_get_vocab(model) else { throw EngineError.load }
 
         // Älteste Nachrichten weglassen, bis Prompt und Antwort in den Kontext passen.
         var history = turns
-        var tokens = tokenize(prompt(history, system), vocab)
+        let maxNewTokens = think ? 2048 : self.maxNewTokens
+        var tokens = tokenize(prompt(history, system, think), vocab)
         while tokens.count > contextSize - maxNewTokens, history.count > 1 {
-            history.removeFirst()
-            tokens = tokenize(prompt(history, system), vocab)
+            history.remove(at: history.count > 2 ? 1 : 0)
+            tokens = tokenize(prompt(history, system, think), vocab)
         }
         guard !tokens.isEmpty, tokens.count <= contextSize - maxNewTokens else { throw EngineError.tooLong }
 
@@ -132,11 +133,11 @@ actor LlamaEngine {
     }
 
     // ChatML-Format (Qwen). Der leere think-Block schaltet bei Qwen3 das lange "Nachdenken" ab.
-    private func prompt(_ turns: [Turn], _ system: String) -> String {
+    private func prompt(_ turns: [Turn], _ system: String, _ think: Bool) -> String {
         var text = "<|im_start|>system\n\(system)<|im_end|>\n"
         for turn in turns {
             text += "<|im_start|>\(turn.isUser ? "user" : "assistant")\n\(turn.text)<|im_end|>\n"
         }
-        return text + "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+        return text + "<|im_start|>assistant\n<think>\n" + (think ? "" : "\n</think>\n\n")
     }
 }
