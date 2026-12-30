@@ -19,13 +19,16 @@ enum EngineError: LocalizedError {
 }
 
 actor LlamaEngine {
+    static let shared = LlamaEngine() // nur ein Modell im Speicher
+    private var loadedPath: String?
     private var model: OpaquePointer?
     private var context: OpaquePointer?
-    private let contextSize = 2048
+    private let contextSize = 4096
     private let batchSize = 512
-    private let maxNewTokens = 512
+    private let maxNewTokens = 1024
 
     func load(path: String) throws {
+        if path == loadedPath { return }
         unload()
         llama_backend_init()
 
@@ -42,6 +45,7 @@ actor LlamaEngine {
         }
         model = newModel
         context = newContext
+        loadedPath = path
     }
 
     func unload() {
@@ -49,13 +53,14 @@ actor LlamaEngine {
         if let model { llama_model_free(model) }
         context = nil
         model = nil
+        loadedPath = nil
     }
 
-    nonisolated func stream(_ turns: [Turn]) -> AsyncThrowingStream<String, Error> {
+    nonisolated func stream(_ turns: [Turn], system: String = "Du bist ein hilfreicher Assistent.") -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { output in
             let task = Task {
                 do {
-                    try await self.generate(turns, into: output)
+                    try await self.generate(turns, system: system, into: output)
                     output.finish()
                 } catch {
                     output.finish(throwing: error)
@@ -66,15 +71,15 @@ actor LlamaEngine {
     }
 
     // Bewusst ohne await: So kann während der Generierung nichts entladen werden.
-    private func generate(_ turns: [Turn], into output: AsyncThrowingStream<String, Error>.Continuation) throws {
+    private func generate(_ turns: [Turn], system: String, into output: AsyncThrowingStream<String, Error>.Continuation) throws {
         guard let model, let context, let vocab = llama_model_get_vocab(model) else { throw EngineError.load }
 
         // Älteste Nachrichten weglassen, bis Prompt und Antwort in den Kontext passen.
         var history = turns
-        var tokens = tokenize(prompt(history), vocab)
+        var tokens = tokenize(prompt(history, system), vocab)
         while tokens.count > contextSize - maxNewTokens, history.count > 1 {
             history.removeFirst()
-            tokens = tokenize(prompt(history), vocab)
+            tokens = tokenize(prompt(history, system), vocab)
         }
         guard !tokens.isEmpty, tokens.count <= contextSize - maxNewTokens else { throw EngineError.tooLong }
 
@@ -127,8 +132,8 @@ actor LlamaEngine {
     }
 
     // ChatML-Format (Qwen). Der leere think-Block schaltet bei Qwen3 das lange "Nachdenken" ab.
-    private func prompt(_ turns: [Turn]) -> String {
-        var text = "<|im_start|>system\nDu bist ein hilfreicher Assistent.<|im_end|>\n"
+    private func prompt(_ turns: [Turn], _ system: String) -> String {
+        var text = "<|im_start|>system\n\(system)<|im_end|>\n"
         for turn in turns {
             text += "<|im_start|>\(turn.isUser ? "user" : "assistant")\n\(turn.text)<|im_end|>\n"
         }
