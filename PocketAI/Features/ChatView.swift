@@ -98,6 +98,11 @@ struct ChatView: View {
                     .font(.footnote)
                 }
                 Text(markdown(message.text)).textSelection(.enabled)
+                if !message.text.isEmpty && !chat.isBusy {
+                    Button("Als Mail öffnen", systemImage: "envelope") { openMail(message.text) }
+                        .font(.caption)
+                        .buttonStyle(.bordered)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .tool:
@@ -107,6 +112,13 @@ struct ChatView: View {
                 .lineLimit(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    // Fallback ohne Modell: Die Antwort direkt als Mail-Entwurf öffnen.
+    private func openMail(_ text: String) {
+        let call = ToolCall(name: "compose_mail",
+                            arguments: ["to": myEmail, "subject": "Von Pocket AI", "body": text])
+        Task { _ = try? await AgentTools.run(call) }
     }
 
     private func markdown(_ text: String) -> AttributedString {
@@ -150,8 +162,8 @@ struct ChatView: View {
                 Text(chat.status).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
             }
             HStack {
-                chip("Reasoning", "brain", $think)
-                chip("Agent", "wand.and.stars", $tools)
+                if !tools { chip("Reasoning", "brain", $think) }
+                chip("Agent (Apple)", "wand.and.stars", $tools)
             }
 
             HStack(alignment: .bottom) {
@@ -162,14 +174,14 @@ struct ChatView: View {
                 Button {
                     if chat.isBusy {
                         chat.stop()
-                    } else if let model = store.selected {
-                        chat.send(trimmed, modelPath: store.modelURL(for: model).path, think: think, tools: tools)
+                    } else {
+                        chat.send(trimmed, modelPath: store.selected.map { store.modelURL(for: $0).path }, think: think, tools: tools)
                         prompt = ""
                     }
                 } label: {
                     Image(systemName: chat.isBusy ? "stop.circle.fill" : "arrow.up.circle.fill").font(.largeTitle)
                 }
-                .disabled(!chat.isBusy && (trimmed.isEmpty || store.selected == nil))
+                .disabled(!chat.isBusy && (trimmed.isEmpty || (!tools && store.selected == nil)))
             }
         }
         .padding()
