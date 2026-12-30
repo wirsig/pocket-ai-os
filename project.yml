@@ -34,6 +34,9 @@ targets:
     info:
       path: Info.plist
       properties:
+        NSCalendarsFullAccessUsageDescription: Der Agent liest und erstellt Termine nach deiner Freigabe.
+        NSRemindersFullAccessUsageDescription: Der Agent erstellt Erinnerungen nach deiner Freigabe.
+        NSContactsUsageDescription: Der Agent sucht Kontakte nach deiner Freigabe.
         CFBundleURLTypes:
           - CFBundleURLName: app.pocketai.mobile
             CFBundleURLSchemes: [pocketai]
