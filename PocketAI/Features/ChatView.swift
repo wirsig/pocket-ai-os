@@ -102,6 +102,23 @@ struct ChatView: View {
         return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
 
+    // Eigener Schalter: An ist gefüllt mit Haken, Aus ist grau.
+    private func chip(_ title: String, _ icon: String, _ isOn: Binding<Bool>) -> some View {
+        Button {
+            isOn.wrappedValue.toggle()
+        } label: {
+            Label(title, systemImage: isOn.wrappedValue ? "checkmark.circle.fill" : icon)
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 14)
+                .frame(minHeight: 40)
+                .background(isOn.wrappedValue ? Color.indigo : Color.secondary.opacity(0.15), in: Capsule())
+                .foregroundStyle(isOn.wrappedValue ? Color.white : Color.primary)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
+    }
+
     private var inputBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let call = chat.pending {
@@ -117,15 +134,13 @@ struct ChatView: View {
                 }
                 Divider()
             }
-            HStack {
-                Toggle("Reasoning", systemImage: "brain", isOn: $think)
-                Toggle("Agent", systemImage: "wand.and.stars", isOn: $tools)
-                Spacer()
+            if !chat.status.isEmpty {
                 Text(chat.status).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
             }
-            .toggleStyle(.button)
-            .controlSize(.small)
-            .disabled(chat.isBusy)
+            HStack {
+                chip("Reasoning", "brain", $think)
+                chip("Agent", "wand.and.stars", $tools)
+            }
 
             HStack(alignment: .bottom) {
                 TextField("Nachricht", text: $prompt, axis: .vertical)
