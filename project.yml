@@ -4,7 +4,7 @@ name: PocketAI
 options:
   bundleIdPrefix: app.pocketai
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "26.0"
 
 packages:
   llama.swift:
@@ -14,7 +14,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_CFBundleDisplayName: "Pocket AI"
