@@ -8,3 +8,12 @@ enum ReplyParser {
         return (String(raw[..<end.lowerBound]), String(raw[end.upperBound...]))
     }
 }
+
+extension ReplyParser {
+    /// Pfadteile ohne Ausbruch aus dem App-Ordner, sonst nil.
+    static func safePath(_ path: String) -> String? {
+        let parts = path.split(separator: "/")
+        guard !parts.isEmpty, !parts.contains(".."), !parts.contains(".") else { return nil }
+        return parts.joined(separator: "/")
+    }
+}

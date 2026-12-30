@@ -17,7 +17,8 @@ struct ToolError: LocalizedError {
 @MainActor
 enum AgentTools {
     static let help = """
-    list_files {} - alle Dateien auflisten
+    list_files {} - Dateien im App-Ordner mit Größe
+    list_shared {} - freigegebenen Ordner (z. B. Downloads) mit Anzahl und Größen lesen
     read_file {"path"} - Textdatei lesen
     write_file {"path","content"} - Datei erstellen oder überschreiben
     move_file {"from","to"} - umbenennen oder verschieben
@@ -30,9 +31,8 @@ enum AgentTools {
 
     // Der Agent darf den Dokumente-Ordner der App nicht verlassen.
     static func url(_ path: String) throws -> URL {
-        let parts = path.split(separator: "/")
-        guard !parts.isEmpty, !parts.contains(".."), !parts.contains(".") else { throw ToolError("Ungültiger Pfad") }
-        return root.appendingPathComponent(parts.joined(separator: "/"))
+        guard let safe = ReplyParser.safePath(path) else { throw ToolError("Ungültiger Pfad") }
+        return root.appendingPathComponent(safe)
     }
 
     static func run(_ call: ToolCall) async throws -> String {
@@ -44,7 +44,12 @@ enum AgentTools {
         switch call.name {
         case "list_files":
             let all = files.enumerator(atPath: root.path)?.allObjects as? [String] ?? []
-            return all.isEmpty ? "Keine Dateien" : all.prefix(100).joined(separator: "\n")
+            return all.isEmpty ? "Keine Dateien" : all.prefix(100).map { name in
+                let size = (try? files.attributesOfItem(atPath: root.appendingPathComponent(name).path)[.size]) as? Int64 ?? 0
+                return "\(name): \(size.formatted(.byteCount(style: .file)))"
+            }.joined(separator: "\n")
+        case "list_shared":
+            return try SharedFolder.list()
         case "read_file":
             return String(try String(contentsOf: url(arg("path")), encoding: .utf8).prefix(3000))
         case "write_file":
