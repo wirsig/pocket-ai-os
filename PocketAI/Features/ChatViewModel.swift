@@ -12,8 +12,7 @@ final class ChatViewModel: ObservableObject {
     @Published private(set) var status = "Bereit"
     @Published private(set) var isBusy = false
 
-    private let engine = LlamaEngine()
-    private var loadedPath: String?
+    private let engine = LlamaEngine.shared
     private var task: Task<Void, Never>?
 
     func send(_ text: String, modelPath: String) {
@@ -25,12 +24,8 @@ final class ChatViewModel: ObservableObject {
         task = Task {
             defer { isBusy = false }
             do {
-                if loadedPath != modelPath {
-                    status = "Modell wird geladen …"
-                    loadedPath = nil
-                    try await engine.load(path: modelPath)
-                    loadedPath = modelPath
-                }
+                status = "Modell wird geladen …"
+                try await engine.load(path: modelPath)
                 if Task.isCancelled { status = "Abgebrochen"; return }
                 status = "Verarbeite Prompt …"
                 messages.append(ChatMessage(isUser: false, text: ""))

@@ -41,10 +41,9 @@ struct DashboardView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Arbeitsbereiche").font(.title2.bold())
                         FeatureRow(icon: "bubble.left.and.bubble.right", title: "AI Chat", detail: "Lokaler Chat mit Streaming")
-                        FeatureRow(icon: "chevron.left.forwardslash.chevron.right", title: "Code Studio", detail: "Geplant")
-                        FeatureRow(icon: "point.3.connected.trianglepath.dotted", title: "Agent", detail: "Geplant")
+                        FeatureRow(icon: "point.3.connected.trianglepath.dotted", title: "Agent", detail: "Dateien, Mail, GitHub – mit Freigabe")
                     }
-                    Text("v0.2: Lokale Inferenz mit llama.cpp.")
+                    Text("v0.3: Lokale Inferenz mit llama.cpp.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
