@@ -29,7 +29,7 @@ enum DeviceTools {
         switch call.name {
         case "calendar_list":
             let store = EKEventStore()
-            guard try await store.requestFullAccessToEvents() else { throw ToolError("Kein Kalenderzugriff") }
+            guard try await store.requestFullAccessToEvents() else { throw ToolError("Kein Kalenderzugriff. Einstellungen > Apps > Pocket AI > Kalender > Voller Zugriff") }
             let days = min(max(Int(try arg("days")) ?? 7, 1), 60)
             let range = store.predicateForEvents(withStart: .now, end: .now.addingTimeInterval(Double(days) * 86400), calendars: nil)
             let lines = store.events(matching: range).prefix(30).map {
@@ -39,7 +39,7 @@ enum DeviceTools {
         case "calendar_add":
             guard let start = date("yyyy-MM-dd HH:mm").date(from: try arg("start")) else { throw ToolError("Datum als yyyy-MM-dd HH:mm angeben") }
             let store = EKEventStore()
-            guard try await store.requestFullAccessToEvents() else { throw ToolError("Kein Kalenderzugriff") }
+            guard try await store.requestFullAccessToEvents() else { throw ToolError("Kein Kalenderzugriff. Einstellungen > Apps > Pocket AI > Kalender > Voller Zugriff") }
             let event = EKEvent(eventStore: store)
             event.title = try arg("title")
             event.startDate = start
