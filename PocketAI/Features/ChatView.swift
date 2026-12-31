@@ -6,12 +6,10 @@ struct ChatView: View {
     @AppStorage("think") private var think = false
     @AppStorage("tools") private var tools = false
     @State private var prompt = ""
-    @State private var token = ""
     @State private var showModels = false
-    @State private var showToken = false
-    @AppStorage("myEmail") private var myEmail = ""
-    @State private var showEmail = false
-    @State private var showFolder = false
+    @State private var showChats = false
+    @State private var showSettings = false
+    @AppStorage("onboarded") private var onboarded = false
 
     private var trimmed: String { prompt.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -31,16 +29,11 @@ struct ChatView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Modelle", systemImage: "cpu") { showModels = true }.disabled(chat.isBusy)
+                    Button("Chats", systemImage: "list.bullet") { showChats = true }.disabled(chat.isBusy)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu("Mehr", systemImage: "ellipsis.circle") {
-                        Button("Meine E-Mail", systemImage: "envelope") { showEmail = true }
-                        Button("Ordner freigeben", systemImage: "folder") { showFolder = true }
-                        Button("GitHub-Token", systemImage: "key") { showToken = true }
-                        Button("Chat löschen", systemImage: "trash", role: .destructive) { chat.clear() }
-                            .disabled(chat.isBusy)
-                    }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Neuer Chat", systemImage: "square.and.pencil") { chat.newChat() }.disabled(chat.isBusy)
+                    Button("Einstellungen", systemImage: "gearshape") { showSettings = true }.disabled(chat.isBusy)
                 }
             }
             .onChange(of: store.models.count) { old, new in
@@ -55,19 +48,10 @@ struct ChatView: View {
                 else { chat.send(incoming, modelPath: nil, think: false, tools: true) }
             }
             .sheet(isPresented: $showModels) { ModelLibraryView() }
-            .alert("Meine E-Mail", isPresented: $showEmail) {
-                TextField("name@beispiel.de", text: $myEmail).textInputAutocapitalization(.never)
-                Button("Fertig") {}
-            }
-            .fileImporter(isPresented: $showFolder, allowedContentTypes: [.folder]) { result in
-                if let url = try? result.get() { try? SharedFolder.save(url) }
-            }
-            .alert("GitHub-Token", isPresented: $showToken) {
-                SecureField("Token", text: $token)
-                Button("Speichern") { Keychain.token = token; token = "" }
-                Button("Abbrechen", role: .cancel) { token = "" }
-            } message: {
-                Text("Wird im Schlüsselbund gespeichert. Leer speichern löscht ihn.")
+            .sheet(isPresented: $showChats) { ChatListView() }
+            .sheet(isPresented: $showSettings) { SettingsView() }
+            .onAppear {
+                if !onboarded { onboarded = true; showSettings = true }
             }
         }
     }
