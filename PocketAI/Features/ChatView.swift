@@ -1,12 +1,8 @@
 import SwiftUI
 
 struct ChatView: View {
-    @EnvironmentObject private var store: LocalModelStore
     @EnvironmentObject private var chat: ChatViewModel
-    @AppStorage("think") private var think = false
-    @AppStorage("tools") private var tools = false
     @State private var prompt = ""
-    @State private var showModels = false
     @State private var showChats = false
     @State private var showSettings = false
     @AppStorage("onboarded") private var onboarded = false
@@ -25,7 +21,7 @@ struct ChatView: View {
             .scrollDismissesKeyboard(.interactively)
             .overlay { if chat.messages.isEmpty { emptyState } }
             .safeAreaInset(edge: .bottom) { inputBar }
-            .navigationTitle(store.selected?.displayName ?? "Pocket AI")
+            .navigationTitle("Pocket AI")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -36,18 +32,12 @@ struct ChatView: View {
                     Button("Einstellungen", systemImage: "gearshape") { showSettings = true }.disabled(chat.isBusy)
                 }
             }
-            .onChange(of: store.models.count) { old, new in
-                // Gelöschtes Modell aus dem Speicher werfen.
-                if new < old { Task { await LlamaEngine.shared.unload() } }
-            }
             .onReceive(Inbox.shared.$task) { incoming in
                 guard let incoming else { return }
                 Inbox.shared.task = nil
-                tools = true
                 if chat.isBusy { prompt = incoming }
-                else { chat.send(incoming, modelPath: nil, think: false, tools: true) }
+                else { chat.send(incoming) }
             }
-            .sheet(isPresented: $showModels) { ModelLibraryView() }
             .sheet(isPresented: $showChats) { ChatListView() }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .onAppear {
@@ -60,14 +50,10 @@ struct ChatView: View {
         ContentUnavailableView {
             Label("Wie kann ich helfen?", systemImage: "sparkles")
         } description: {
-            Text(store.selected == nil ? "Importiere zuerst ein Modell." : "Alles bleibt lokal, außer du gibst Web- oder GitHub-Aktionen frei.")
+            Text("Dein Assistent mit Apples Modell. Jede Aktion gibst du selbst frei.")
         } actions: {
-            if store.selected == nil {
-                Button("Modell importieren") { showModels = true }.buttonStyle(.borderedProminent)
-            } else {
-                Button("Was steht diese Woche an?") { tools = true; prompt = "Was steht diese Woche in meinem Kalender?" }
-                Button("Mail entwerfen") { tools = true; prompt = "Entwirf eine Mail an " }
-            }
+            Button("Was steht diese Woche an?") { prompt = "Was steht diese Woche in meinem Kalender?" }
+            Button("Mail entwerfen") { prompt = "Entwirf eine Mail an " }
         }
     }
 
@@ -105,23 +91,6 @@ struct ChatView: View {
         return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
 
-    // Eigener Schalter: An ist gefüllt mit Haken, Aus ist grau.
-    private func chip(_ title: String, _ icon: String, _ isOn: Binding<Bool>) -> some View {
-        Button {
-            isOn.wrappedValue.toggle()
-        } label: {
-            Label(title, systemImage: isOn.wrappedValue ? "checkmark.circle.fill" : icon)
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal, 14)
-                .frame(minHeight: 40)
-                .background(isOn.wrappedValue ? Color.indigo : Color.secondary.opacity(0.15), in: Capsule())
-                .foregroundStyle(isOn.wrappedValue ? Color.white : Color.primary)
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
-    }
-
     private var inputBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let call = chat.pending {
@@ -140,11 +109,6 @@ struct ChatView: View {
             if !chat.status.isEmpty {
                 Text(chat.status).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
             }
-            HStack {
-                if !tools { chip("Reasoning", "brain", $think) }
-                chip("Agent (Apple)", "wand.and.stars", $tools)
-            }
-
             HStack(alignment: .bottom) {
                 TextField("Nachricht", text: $prompt, axis: .vertical)
                     .lineLimit(1...5)
@@ -154,13 +118,13 @@ struct ChatView: View {
                     if chat.isBusy {
                         chat.stop()
                     } else {
-                        chat.send(trimmed, modelPath: store.selected.map { store.modelURL(for: $0).path }, think: think, tools: tools)
+                        chat.send(trimmed)
                         prompt = ""
                     }
                 } label: {
                     Image(systemName: chat.isBusy ? "stop.circle.fill" : "arrow.up.circle.fill").font(.largeTitle)
                 }
-                .disabled(!chat.isBusy && (trimmed.isEmpty || (!tools && store.selected == nil)))
+                .disabled(!chat.isBusy && trimmed.isEmpty)
             }
         }
         .padding()

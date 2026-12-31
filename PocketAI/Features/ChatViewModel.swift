@@ -51,7 +51,7 @@ final class ChatViewModel: ObservableObject {
         save()
     }
 
-    func send(_ text: String, modelPath: String?, think: Bool, tools: Bool) {
+    func send(_ text: String) {
         guard !isBusy else { return }
         isBusy = true
         if messages.isEmpty { chats[index].title = String(text.prefix(40)) }
@@ -62,13 +62,7 @@ final class ChatViewModel: ObservableObject {
         task = Task {
             defer { isBusy = false; save() }
             do {
-                if tools {
-                    try await agent(text)
-                } else if let modelPath {
-                    status = "Modell wird geladen …"
-                    try await LlamaEngine.shared.load(path: modelPath)
-                    try await answer(think: think)
-                }
+                try await agent(text)
             } catch {
                 session = nil // z. B. Kontext voll: nächste Nachricht startet frisch
                 status = Task.isCancelled ? "Abgebrochen" : ErrorText.friendly(error)

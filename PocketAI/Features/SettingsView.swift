@@ -9,7 +9,6 @@ struct SettingsView: View {
     @State private var hasToken = Keychain.token != nil
     @State private var folderReady = UserDefaults.standard.data(forKey: "sharedFolder") != nil
     @State private var showFolder = false
-    @State private var showModels = false
 
     var body: some View {
         NavigationStack {
@@ -20,7 +19,6 @@ struct SettingsView: View {
                         .textInputAutocapitalization(.never)
                         .keyboardType(.emailAddress)
                     Button { showFolder = true } label: { check("Ordner freigeben (z. B. Downloads)", folderReady) }
-                    Button("Qwen-Modelle verwalten") { showModels = true }
                     Button("iOS-Berechtigungen öffnen") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
@@ -38,7 +36,6 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Einstellungen")
-            .sheet(isPresented: $showModels) { ModelLibraryView() }
             .fileImporter(isPresented: $showFolder, allowedContentTypes: [.folder]) { result in
                 if let url = try? result.get(), (try? SharedFolder.save(url)) != nil { folderReady = true }
             }
