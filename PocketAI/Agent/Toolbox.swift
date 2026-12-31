@@ -106,14 +106,14 @@ enum Toolbox {
             let content = try files.fileExists(atPath: local.path) ? SharedFolder.text(of: local) : SharedFolder.read(arg("path"))
             return ReplyParser.page(content, arg.values["part"])
         },
-        ToolSpec(name: "write_file", info: "Textdatei im App-Ordner erstellen", keys: ["path", "content"], auto: false) { arg in
+        ToolSpec(name: "write_file", info: "Textdatei erstellen. Pfad geteilt/... schreibt in den freigegebenen Ordner", keys: ["path", "content"], auto: false) { arg in
             let files = FileManager.default
             let target = try Toolbox.url(arg("path"))
             try files.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try arg("content").write(to: target, atomically: true, encoding: .utf8)
             return "Gespeichert"
         },
-        ToolSpec(name: "move_file", info: "Datei im App-Ordner umbenennen oder verschieben", keys: ["from", "to"], auto: false) { arg in
+        ToolSpec(name: "move_file", info: "Datei umbenennen oder verschieben. geteilt/... = freigegebener Ordner", keys: ["from", "to"], auto: false) { arg in
             let files = FileManager.default
             let source = try Toolbox.url(arg("from")), target = try Toolbox.url(arg("to"))
             try files.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -135,6 +135,10 @@ enum Toolbox {
         ToolSpec(name: "run_shortcut", info: "Kurzbefehl starten", keys: ["name", "input"], auto: false) { arg in
             return try await ShortcutBridge.start(name: arg("name"), input: arg.values["input"] ?? "")
         },
+        ToolSpec(name: "ask_chatgpt", info: "ChatGPT fragen, nur wenn der Nutzer das verlangt", keys: ["question"], auto: false) { arg in
+            // Nutzt den Kurzbefehl "Frag ChatGPT" mit Apples ChatGPT-Anbindung.
+            return try await ShortcutBridge.start(name: "Frag ChatGPT", input: try arg("question"))
+        },
         ToolSpec(name: "github_push", info: "Datei aus App-Ordner zu GitHub laden, repo = besitzer/name", keys: ["file", "repo", "remote_path", "message"], auto: false) { arg in
             return try await Toolbox.push(file: Toolbox.url(arg("file")), repo: arg("repo"), path: arg("remote_path"), message: arg("message"))
         }
@@ -145,6 +149,7 @@ enum Toolbox {
     // Der Agent darf den Dokumente-Ordner der App nicht verlassen.
     static func url(_ path: String) throws -> URL {
         guard let safe = ReplyParser.safePath(path) else { throw ToolError("Ungültiger Pfad") }
+        if safe.hasPrefix("geteilt/") { return try SharedFolder.target(String(safe.dropFirst(8))) }
         return root.appendingPathComponent(safe)
     }
 

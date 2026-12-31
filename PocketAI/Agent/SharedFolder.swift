@@ -34,6 +34,13 @@ enum SharedFolder {
         return try URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale)
     }
 
+    /// Ziel im freigegebenen Ordner. Der Zugriff bleibt bis zum App-Ende offen.
+    static func target(_ path: String) throws -> URL {
+        let base = try folder()
+        _ = base.startAccessingSecurityScopedResource()
+        return base.appendingPathComponent(path)
+    }
+
     static func list() throws -> String {
         let url = try folder()
         let access = url.startAccessingSecurityScopedResource()
