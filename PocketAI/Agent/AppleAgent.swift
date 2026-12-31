@@ -1,6 +1,6 @@
 import FoundationModels
 
-/// Ein Werkzeug für Apples Modell. Die Ausführung übernimmt wie bisher AgentTools.
+/// Ein Werkzeug für Apples Modell. Definition und Ausführung stehen in Toolbox.
 struct DeviceTool: Tool {
     let name: String
     let description: String
@@ -28,24 +28,8 @@ struct DeviceTool: Tool {
 }
 
 enum AppleAgent {
-    static func session(email: String, gate: @escaping @Sendable (ToolCall) async -> String) throws -> LanguageModelSession {
-        // Wenige, kurz beschriebene Werkzeuge: Der Kontext des Modells ist klein.
-        let tools: [any Tool] = [
-            try DeviceTool("compose_mail", "Mail-Entwurf öffnen", ["to", "subject", "body"], gate),
-            try DeviceTool("calendar_add", "Termin eintragen, start = yyyy-MM-dd HH:mm", ["title", "start", "minutes"], gate),
-            try DeviceTool("calendar_list", "Termine der nächsten Tage lesen", ["days"], gate),
-            try DeviceTool("reminder_add", "Erinnerung anlegen", ["title"], gate),
-            try DeviceTool("list_shared", "Downloads-Ordner: Anzahl, Größen, größte Datei", [], gate),
-            try DeviceTool("list_files", "Dateien im App-Ordner auflisten", [], gate),
-            try DeviceTool("read_file", "Textdatei oder PDF lesen, aus App-Ordner oder Downloads", ["path"], gate),
-            try DeviceTool("open_page", "Text einer Webseite lesen, url beginnt mit https://", ["url"], gate),
-            try DeviceTool("github_push", "Datei aus App-Ordner zu GitHub laden, repo = besitzer/name", ["file", "repo", "remote_path", "message"], gate),
-            try DeviceTool("find_contact", "Kontakt suchen", ["name"], gate),
-            try DeviceTool("write_file", "Textdatei im App-Ordner erstellen", ["path", "content"], gate),
-            try DeviceTool("move_file", "Datei im App-Ordner umbenennen oder verschieben", ["from", "to"], gate),
-            try DeviceTool("web_search", "Im Internet suchen", ["query"], gate),
-            try DeviceTool("run_shortcut", "Kurzbefehl starten", ["name", "input"], gate)
-        ]
+    @MainActor static func session(email: String, gate: @escaping @Sendable (ToolCall) async -> String) throws -> LanguageModelSession {
+        let tools: [any Tool] = try Toolbox.all.map { try DeviceTool($0.name, $0.info, $0.keys, gate) }
         let mail = email.isEmpty ? "" : " Die E-Mail-Adresse des Nutzers ist \(email)."
         return LanguageModelSession(tools: tools, instructions: """
             Du bist ein Assistent auf dem iPhone und antwortest auf Deutsch.\(mail)
