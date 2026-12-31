@@ -15,7 +15,7 @@ enum SharedFolder {
     static func text(of url: URL) throws -> String {
         let content = url.pathExtension.lowercased() == "pdf"
             ? PDFDocument(url: url)?.string ?? "" : try String(contentsOf: url, encoding: .utf8)
-        return content.isEmpty ? "Kein lesbarer Text (evtl. ein Scan)" : String(content.prefix(3000))
+        return content.isEmpty ? "Kein lesbarer Text (evtl. ein Scan)" : content
     }
 
     static func read(_ path: String) throws -> String {
